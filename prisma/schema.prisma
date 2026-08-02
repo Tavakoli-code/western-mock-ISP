@@ -1,0 +1,99 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum IspCustomerStatus {
+  active
+  suspended
+  inactive
+}
+
+enum IspBillStatus {
+  unpaid
+  overdue
+  paid
+  cancelled
+}
+
+enum IspPaymentStatus {
+  accepted
+  reversed
+}
+
+model IspCustomer {
+  id             String            @id @default(uuid()) @db.Uuid
+  customerNumber String            @unique @map("customer_number")
+  fullName       String            @map("full_name")
+  phone          String
+  email          String?
+  address        String?
+  packageName    String            @map("package_name")
+  bandwidthMbps  Int               @map("bandwidth_mbps")
+  status         IspCustomerStatus @default(active)
+  deletedAt      DateTime?         @map("deleted_at") @db.Timestamptz(6)
+
+  bills    IspBill[]
+  payments IspPayment[]
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([status])
+  @@index([deletedAt])
+  @@map("isp_customers")
+}
+
+model IspBill {
+  id          String        @id @default(uuid()) @db.Uuid
+  customerId  String        @map("customer_id") @db.Uuid
+  billNumber  String        @unique @map("bill_number")
+  period      String
+  description String
+  amount      Decimal       @db.Decimal(18, 2)
+  currency    String        @default("AFN") @db.Char(3)
+  status      IspBillStatus @default(unpaid)
+  issuedAt    DateTime      @map("issued_at") @db.Timestamptz(6)
+  dueDate     DateTime      @map("due_date") @db.Timestamptz(6)
+  paidAt      DateTime?     @map("paid_at") @db.Timestamptz(6)
+
+  customer IspCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  payments IspPayment[]
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([customerId, status])
+  @@index([dueDate])
+  @@map("isp_bills")
+}
+
+model IspPayment {
+  id                 String           @id @default(uuid()) @db.Uuid
+  customerId         String           @map("customer_id") @db.Uuid
+  billId             String           @map("bill_id") @db.Uuid
+  paymentIntentId    String           @unique @map("payment_intent_id")
+  transactionId      String?          @unique @map("transaction_id")
+  providerPaymentRef String           @unique @map("provider_payment_ref")
+  amount             Decimal          @db.Decimal(18, 2)
+  currency           String           @db.Char(3)
+  status             IspPaymentStatus @default(accepted)
+  gateway            String?
+  gatewayReference   String?          @map("gateway_reference")
+  paidAt             DateTime         @map("paid_at") @db.Timestamptz(6)
+  requestPayload     Json             @map("request_payload")
+
+  customer IspCustomer @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  bill     IspBill     @relation(fields: [billId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([customerId, createdAt])
+  @@index([billId, createdAt])
+  @@map("isp_payments")
+}

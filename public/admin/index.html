@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Western ISP Admin</title>
+    <link rel="stylesheet" href="/admin/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">ShafafPay test provider</p>
+        <h1>Western ISP</h1>
+      </div>
+      <div class="status-chip"><span></span> Provider online</div>
+    </header>
+
+    <main class="container">
+      <section class="hero-card">
+        <div>
+          <h2>Customer administration</h2>
+          <p>Create, update, suspend, delete, and inspect ISP customers and test bills.</p>
+        </div>
+        <button class="button primary" id="addCustomerButton">Add customer</button>
+      </section>
+
+      <section class="panel">
+        <div class="toolbar">
+          <label class="search-field">
+            <span>Search</span>
+            <input id="searchInput" placeholder="Customer number, name, phone, or package" />
+          </label>
+          <button class="button secondary" id="reloadButton">Reload</button>
+        </div>
+
+        <div id="message" class="message hidden"></div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Customer</th>
+                <th>Contact</th>
+                <th>Package</th>
+                <th>Status</th>
+                <th>Latest bill</th>
+                <th class="actions-column">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="customerRows"></tbody>
+          </table>
+        </div>
+
+        <div class="empty hidden" id="emptyState">
+          <h3>No customers found</h3>
+          <p>Create a customer or change the current search.</p>
+        </div>
+      </section>
+    </main>
+
+    <dialog id="customerDialog">
+      <form method="dialog" id="customerForm" class="dialog-form">
+        <div class="dialog-header">
+          <div>
+            <p class="eyebrow">Customer record</p>
+            <h2 id="customerDialogTitle">Add customer</h2>
+          </div>
+          <button class="icon-button" type="button" data-close="customerDialog">×</button>
+        </div>
+
+        <input type="hidden" id="customerId" />
+        <div class="form-grid">
+          <label>Customer number<input id="customerNumber" required placeholder="WISP-10006" /></label>
+          <label>Full name<input id="fullName" required /></label>
+          <label>Phone<input id="phone" required /></label>
+          <label>Email<input id="email" type="email" /></label>
+          <label class="wide">Address<input id="address" /></label>
+          <label>Package name<input id="packageName" required placeholder="Home 8 Mbps" /></label>
+          <label>Bandwidth Mbps<input id="bandwidthMbps" required type="number" min="0" /></label>
+          <label>Status
+            <select id="customerStatus">
+              <option value="active">Active</option>
+              <option value="suspended">Suspended</option>
+              <option value="inactive">Inactive</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="dialog-actions">
+          <button type="button" class="button secondary" data-close="customerDialog">Cancel</button>
+          <button type="submit" class="button primary">Save customer</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="billsDialog" class="large-dialog">
+      <div class="dialog-form">
+        <div class="dialog-header">
+          <div>
+            <p class="eyebrow">Billing records</p>
+            <h2 id="billsDialogTitle">Customer bills</h2>
+          </div>
+          <button class="icon-button" type="button" data-close="billsDialog">×</button>
+        </div>
+
+        <div id="billList" class="bill-list"></div>
+
+        <form id="billForm" class="bill-form">
+          <h3>Create test bill</h3>
+          <div class="form-grid">
+            <label>Bill number<input id="billNumber" required /></label>
+            <label>Period<input id="billPeriod" required placeholder="2026-08" /></label>
+            <label class="wide">Description<input id="billDescription" required /></label>
+            <label>Amount<input id="billAmount" required type="number" min="0.01" step="0.01" /></label>
+            <label>Currency<input id="billCurrency" value="AFN" maxlength="3" required /></label>
+            <label>Issued at<input id="billIssuedAt" type="date" required /></label>
+            <label>Due date<input id="billDueDate" type="date" required /></label>
+            <label>Status
+              <select id="billStatus">
+                <option value="unpaid">Unpaid</option>
+                <option value="overdue">Overdue</option>
+                <option value="paid">Paid</option>
+                <option value="cancelled">Cancelled</option>
+              </select>
+            </label>
+          </div>
+          <div class="dialog-actions">
+            <button type="submit" class="button primary">Create bill</button>
+          </div>
+        </form>
+      </div>
+    </dialog>
+
+    <script src="/admin/app.js" defer></script>
+  </body>
+</html>

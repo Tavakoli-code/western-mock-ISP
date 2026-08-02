@@ -1,0 +1,33 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: western_isp
+      POSTGRES_PASSWORD: western_isp
+      POSTGRES_DB: western_isp
+    ports:
+      - "5434:5432"
+    volumes:
+      - western_isp_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U western_isp -d western_isp"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    environment:
+      PORT: 3000
+      DATABASE_URL: postgresql://western_isp:western_isp@db:5432/western_isp?schema=public
+      ADMIN_USERNAME: admin
+      ADMIN_PASSWORD: change-me-now
+      PROVIDER_API_KEY: ""
+    ports:
+      - "3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  western_isp_data:
