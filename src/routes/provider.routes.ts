@@ -51,10 +51,19 @@ function serializePayment(payment: {
 providerRouter.get(
   "/customers/:customerId/bill",
   asyncHandler(async (req, res) => {
-    const customerNumber = req.params.customerId?.trim();
+    const customerIdParam = req.params.customerId;
+
+    const customerNumber = Array.isArray(customerIdParam)
+      ? customerIdParam[0]?.trim()
+      : customerIdParam?.trim();
 
     if (!customerNumber) {
-      throw new HttpError(400, "CUSTOMER_ID_REQUIRED", "Customer ID is required");
+      return res.status(400).json({
+        success: false,
+        code: "CUSTOMER_ID_REQUIRED",
+        message: "Customer ID is required",
+        data: null,
+      });
     }
 
     const customer = await prisma.ispCustomer.findFirst({
@@ -80,19 +89,29 @@ providerRouter.get(
     }
 
     if (customer.status !== IspCustomerStatus.active) {
-      throw new HttpError(409, "CUSTOMER_NOT_ACTIVE", "Customer account is not active", {
-        status: customer.status,
-      });
+      throw new HttpError(
+        409,
+        "CUSTOMER_NOT_ACTIVE",
+        "Customer account is not active",
+        {
+          status: customer.status,
+        },
+      );
     }
 
     const bill = customer.bills[0];
 
     if (!bill) {
-      throw new HttpError(404, "BILL_NOT_FOUND", "No outstanding bill was found");
+      throw new HttpError(
+        404,
+        "BILL_NOT_FOUND",
+        "No outstanding bill was found",
+      );
     }
 
     const effectiveStatus =
-      bill.status === IspBillStatus.unpaid && bill.dueDate.getTime() < Date.now()
+      bill.status === IspBillStatus.unpaid &&
+      bill.dueDate.getTime() < Date.now()
         ? IspBillStatus.overdue
         : bill.status;
 
@@ -161,7 +180,9 @@ providerRouter.post(
       body.paymentIntentId ?? paymentObject.paymentIntentId,
       "paymentIntentId",
     );
-    const transactionId = optionalString(body.transactionId ?? paymentObject.transactionId);
+    const transactionId = optionalString(
+      body.transactionId ?? paymentObject.transactionId,
+    );
     const customerNumber = requiredString(
       body.customerNumber ??
         body.customerId ??
@@ -170,7 +191,10 @@ providerRouter.post(
       "customerNumber",
     );
     const billNumber = requiredString(
-      body.billNumber ?? body.statementRef ?? billObject.billNumber ?? billObject.statementRef,
+      body.billNumber ??
+        body.statementRef ??
+        billObject.billNumber ??
+        billObject.statementRef,
       "billNumber",
     );
     const amount = requiredPositiveAmount(
@@ -181,12 +205,16 @@ providerRouter.post(
       body.currency ?? billObject.currency ?? paymentObject.currency,
       "currency",
     ).toUpperCase();
-    const status = requiredString(body.status ?? paymentObject.status, "status").toLowerCase();
+    const status = requiredString(
+      body.status ?? paymentObject.status,
+      "status",
+    ).toLowerCase();
     const gateway = optionalString(body.gateway ?? paymentObject.gateway);
     const gatewayReference = optionalString(
       body.gatewayReference ?? paymentObject.gatewayReference,
     );
-    const paidAt = optionalDate(body.paidAt ?? paymentObject.paidAt) ?? new Date();
+    const paidAt =
+      optionalDate(body.paidAt ?? paymentObject.paidAt) ?? new Date();
 
     const successfulStatuses = new Set([
       "succeeded",
@@ -197,9 +225,14 @@ providerRouter.post(
     ]);
 
     if (!successfulStatuses.has(status)) {
-      throw new HttpError(400, "PAYMENT_STATUS_NOT_SUCCESSFUL", "Payment status is not successful", {
-        status,
-      });
+      throw new HttpError(
+        400,
+        "PAYMENT_STATUS_NOT_SUCCESSFUL",
+        "Payment status is not successful",
+        {
+          status,
+        },
+      );
     }
 
     const existingPayment = await prisma.ispPayment.findUnique({
@@ -233,7 +266,11 @@ providerRouter.post(
     });
 
     if (!bill) {
-      throw new HttpError(404, "BILL_NOT_FOUND", "Bill was not found for this customer");
+      throw new HttpError(
+        404,
+        "BILL_NOT_FOUND",
+        "Bill was not found for this customer",
+      );
     }
 
     if (bill.status === IspBillStatus.paid) {
@@ -243,17 +280,27 @@ providerRouter.post(
     const receivedAmount = new Prisma.Decimal(amount);
 
     if (!bill.amount.equals(receivedAmount)) {
-      throw new HttpError(400, "AMOUNT_MISMATCH", "Payment amount does not match bill amount", {
-        expectedAmount: bill.amount.toFixed(2),
-        receivedAmount: receivedAmount.toFixed(2),
-      });
+      throw new HttpError(
+        400,
+        "AMOUNT_MISMATCH",
+        "Payment amount does not match bill amount",
+        {
+          expectedAmount: bill.amount.toFixed(2),
+          receivedAmount: receivedAmount.toFixed(2),
+        },
+      );
     }
 
     if (bill.currency !== currency) {
-      throw new HttpError(400, "CURRENCY_MISMATCH", "Payment currency does not match bill currency", {
-        expectedCurrency: bill.currency,
-        receivedCurrency: currency,
-      });
+      throw new HttpError(
+        400,
+        "CURRENCY_MISMATCH",
+        "Payment currency does not match bill currency",
+        {
+          expectedCurrency: bill.currency,
+          receivedCurrency: currency,
+        },
+      );
     }
 
     const providerPaymentRef = `WISP-PAY-${createHash("sha256")
@@ -298,7 +345,10 @@ providerRouter.post(
         data: serializePayment(payment),
       });
     } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2002"
+      ) {
         const duplicate = await prisma.ispPayment.findUnique({
           where: { paymentIntentId },
         });

@@ -3,8 +3,9 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 enum IspCustomerStatus {
@@ -61,7 +62,7 @@ model IspBill {
   dueDate     DateTime      @map("due_date") @db.Timestamptz(6)
   paidAt      DateTime?     @map("paid_at") @db.Timestamptz(6)
 
-  customer IspCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  customer IspCustomer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
   payments IspPayment[]
 
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
