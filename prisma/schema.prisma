@@ -98,3 +98,22 @@ model IspPayment {
   @@index([billId, createdAt])
   @@map("isp_payments")
 }
+
+model ProviderApiKeySetting {
+  id String @id @default("default")
+
+  headerName String @default("X-API-Key") @map("header_name")
+
+  // SHA-256 hash of the provider API key.
+  // The real API key is never stored in plaintext.
+  apiKeyHash String @map("api_key_hash")
+
+  // Safe value for the admin UI so it can show:
+  // "Configured ••••-0123"
+  apiKeyLast4 String? @map("api_key_last4")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("provider_api_key_settings")
+}

@@ -16,6 +16,13 @@ const elements = {
   billsDialogTitle: document.querySelector("#billsDialogTitle"),
   billList: document.querySelector("#billList"),
   billForm: document.querySelector("#billForm"),
+  apiKeySettingsForm: document.querySelector("#apiKeySettingsForm"),
+  apiKeyHeaderName: document.querySelector("#apiKeyHeaderName"),
+  apiKeyStatus: document.querySelector("#apiKeyStatus"),
+  newApiKey: document.querySelector("#newApiKey"),
+  reloadApiKeySettingsButton: document.querySelector(
+    "#reloadApiKeySettingsButton",
+  ),
 };
 
 async function api(path, options = {}) {
@@ -32,7 +39,9 @@ async function api(path, options = {}) {
   const body = await response.json().catch(() => ({}));
 
   if (!response.ok) {
-    throw new Error(body.message || `Request failed with HTTP ${response.status}`);
+    throw new Error(
+      body.message || `Request failed with HTTP ${response.status}`,
+    );
   }
 
   return body;
@@ -43,6 +52,61 @@ function showMessage(text, isError = false) {
   elements.message.classList.toggle("error", isError);
   elements.message.classList.remove("hidden");
   window.setTimeout(() => elements.message.classList.add("hidden"), 4500);
+}
+
+async function loadApiKeySettings() {
+  try {
+    const result = await api("/provider-api-key");
+
+    const setting = result.data;
+
+    elements.apiKeyHeaderName.value = setting.headerName || "X-API-Key";
+
+    elements.apiKeyStatus.value = setting.apiKeyConfigured
+      ? `Configured ••••${setting.apiKeyLast4 || ""}`
+      : "Not configured";
+
+    elements.newApiKey.value = "";
+  } catch (error) {
+    showMessage(error.message, true);
+  }
+}
+
+async function saveApiKeySettings(event) {
+  event.preventDefault();
+
+  const headerName = elements.apiKeyHeaderName.value.trim();
+
+  const newApiKey = elements.newApiKey.value.trim();
+
+  const payload = {
+    headerName,
+  };
+
+  /*
+   * Empty key means:
+   * keep the existing API key.
+   */
+  if (newApiKey) {
+    payload.apiKey = newApiKey;
+  }
+
+  try {
+    await api("/provider-api-key", {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    });
+
+    showMessage(
+      newApiKey
+        ? "API key settings updated and key rotated"
+        : "API key header updated",
+    );
+
+    await loadApiKeySettings();
+  } catch (error) {
+    showMessage(error.message, true);
+  }
 }
 
 function escapeHtml(value) {
@@ -60,7 +124,9 @@ function money(amount, currency = "AFN") {
 
 function formatDate(value) {
   if (!value) return "—";
-  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(value));
+  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(
+    new Date(value),
+  );
 }
 
 function renderCustomers() {
@@ -83,10 +149,14 @@ function renderCustomers() {
           </td>
           <td><span class="badge ${customer.status}">${escapeHtml(customer.status)}</span></td>
           <td>
-            ${bill ? `
+            ${
+              bill
+                ? `
               <div>${money(bill.amount, bill.currency)}</div>
               <div class="secondary-text"><span class="badge ${bill.status}">${bill.status}</span> · ${formatDate(bill.dueDate)}</div>
-            ` : '<span class="secondary-text">No bills</span>'}
+            `
+                : '<span class="secondary-text">No bills</span>'
+            }
           </td>
           <td>
             <div class="actions">
@@ -119,15 +189,19 @@ async function loadCustomers() {
 function resetCustomerForm(customer = null) {
   elements.customerForm.reset();
   document.querySelector("#customerId").value = customer?.id || "";
-  document.querySelector("#customerNumber").value = customer?.customerNumber || "";
+  document.querySelector("#customerNumber").value =
+    customer?.customerNumber || "";
   document.querySelector("#fullName").value = customer?.fullName || "";
   document.querySelector("#phone").value = customer?.phone || "";
   document.querySelector("#email").value = customer?.email || "";
   document.querySelector("#address").value = customer?.address || "";
   document.querySelector("#packageName").value = customer?.packageName || "";
   document.querySelector("#bandwidthMbps").value = customer?.bandwidthMbps ?? 5;
-  document.querySelector("#customerStatus").value = customer?.status || "active";
-  elements.customerDialogTitle.textContent = customer ? "Edit customer" : "Add customer";
+  document.querySelector("#customerStatus").value =
+    customer?.status || "active";
+  elements.customerDialogTitle.textContent = customer
+    ? "Edit customer"
+    : "Add customer";
 }
 
 async function saveCustomer(event) {
@@ -176,9 +250,11 @@ function defaultBillValues(customer) {
   const month = String(now.getUTCMonth() + 1).padStart(2, "0");
   const dateValue = `${year}-${month}-01`;
   const dueValue = `${year}-${month}-15`;
-  document.querySelector("#billNumber").value = `WISP-BILL-${year}${month}-${customer.customerNumber.replace("WISP-", "")}`;
+  document.querySelector("#billNumber").value =
+    `WISP-BILL-${year}${month}-${customer.customerNumber.replace("WISP-", "")}`;
   document.querySelector("#billPeriod").value = `${year}-${month}`;
-  document.querySelector("#billDescription").value = `Monthly internet subscription — ${customer.packageName}`;
+  document.querySelector("#billDescription").value =
+    `Monthly internet subscription — ${customer.packageName}`;
   document.querySelector("#billAmount").value = "1500.00";
   document.querySelector("#billCurrency").value = "AFN";
   document.querySelector("#billIssuedAt").value = dateValue;
@@ -274,9 +350,17 @@ document.querySelector("#addCustomerButton").addEventListener("click", () => {
   elements.customerDialog.showModal();
 });
 
-document.querySelector("#reloadButton").addEventListener("click", loadCustomers);
+document
+  .querySelector("#reloadButton")
+  .addEventListener("click", loadCustomers);
 elements.customerForm.addEventListener("submit", saveCustomer);
 elements.billForm.addEventListener("submit", saveBill);
+
+elements.apiKeySettingsForm.addEventListener("submit", saveApiKeySettings);
+elements.reloadApiKeySettingsButton.addEventListener(
+  "click",
+  loadApiKeySettings,
+);
 
 elements.search.addEventListener("input", () => {
   window.clearTimeout(state.searchTimer);
@@ -286,7 +370,9 @@ elements.search.addEventListener("input", () => {
 elements.rows.addEventListener("click", (event) => {
   const button = event.target.closest("button[data-action]");
   if (!button) return;
-  const customer = state.customers.find((item) => item.id === button.dataset.id);
+  const customer = state.customers.find(
+    (item) => item.id === button.dataset.id,
+  );
 
   if (button.dataset.action === "edit" && customer) {
     resetCustomerForm(customer);
@@ -294,7 +380,8 @@ elements.rows.addEventListener("click", (event) => {
   }
 
   if (button.dataset.action === "bills") void openBills(button.dataset.id);
-  if (button.dataset.action === "delete") void deleteCustomer(button.dataset.id);
+  if (button.dataset.action === "delete")
+    void deleteCustomer(button.dataset.id);
 });
 
 elements.billList.addEventListener("click", (event) => {
@@ -304,7 +391,10 @@ elements.billList.addEventListener("click", (event) => {
 });
 
 document.querySelectorAll("[data-close]").forEach((button) => {
-  button.addEventListener("click", () => document.querySelector(`#${button.dataset.close}`).close());
+  button.addEventListener("click", () =>
+    document.querySelector(`#${button.dataset.close}`).close(),
+  );
 });
 
+void loadApiKeySettings();
 void loadCustomers();

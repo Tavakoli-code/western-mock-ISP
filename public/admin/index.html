@@ -16,19 +16,77 @@
     </header>
 
     <main class="container">
+      <section class="panel">
+        <div class="toolbar">
+          <div>
+            <p class="eyebrow">Provider API integration</p>
+            <h2>API key authentication</h2>
+            <p>
+              Configure the HTTP header and rotate the API key used by ShafafPay
+              to authenticate provider API requests.
+            </p>
+          </div>
+
+          <button
+            class="button secondary"
+            id="reloadApiKeySettingsButton"
+            type="button"
+          >
+            Reload
+          </button>
+        </div>
+
+        <form id="apiKeySettingsForm">
+          <div class="form-grid">
+            <label>
+              API key header
+              <input id="apiKeyHeaderName" required placeholder="X-API-Key" />
+            </label>
+
+            <label>
+              Current key
+              <input id="apiKeyStatus" readonly />
+            </label>
+
+            <label class="wide">
+              New API key
+              <input
+                id="newApiKey"
+                type="password"
+                autocomplete="new-password"
+                placeholder="Leave empty to keep the current key"
+              />
+            </label>
+          </div>
+
+          <div class="dialog-actions">
+            <button type="submit" class="button primary">
+              Save API settings
+            </button>
+          </div>
+        </form>
+      </section>
       <section class="hero-card">
         <div>
           <h2>Customer administration</h2>
-          <p>Create, update, suspend, delete, and inspect ISP customers and test bills.</p>
+          <p>
+            Create, update, suspend, delete, and inspect ISP customers and test
+            bills.
+          </p>
         </div>
-        <button class="button primary" id="addCustomerButton">Add customer</button>
+        <button class="button primary" id="addCustomerButton">
+          Add customer
+        </button>
       </section>
 
       <section class="panel">
         <div class="toolbar">
           <label class="search-field">
             <span>Search</span>
-            <input id="searchInput" placeholder="Customer number, name, phone, or package" />
+            <input
+              id="searchInput"
+              placeholder="Customer number, name, phone, or package"
+            />
           </label>
           <button class="button secondary" id="reloadButton">Reload</button>
         </div>
@@ -65,19 +123,38 @@
             <p class="eyebrow">Customer record</p>
             <h2 id="customerDialogTitle">Add customer</h2>
           </div>
-          <button class="icon-button" type="button" data-close="customerDialog">×</button>
+          <button class="icon-button" type="button" data-close="customerDialog">
+            ×
+          </button>
         </div>
 
         <input type="hidden" id="customerId" />
         <div class="form-grid">
-          <label>Customer number<input id="customerNumber" required placeholder="WISP-10006" /></label>
+          <label
+            >Customer number<input
+              id="customerNumber"
+              required
+              placeholder="WISP-10006"
+          /></label>
           <label>Full name<input id="fullName" required /></label>
           <label>Phone<input id="phone" required /></label>
           <label>Email<input id="email" type="email" /></label>
           <label class="wide">Address<input id="address" /></label>
-          <label>Package name<input id="packageName" required placeholder="Home 8 Mbps" /></label>
-          <label>Bandwidth Mbps<input id="bandwidthMbps" required type="number" min="0" /></label>
-          <label>Status
+          <label
+            >Package name<input
+              id="packageName"
+              required
+              placeholder="Home 8 Mbps"
+          /></label>
+          <label
+            >Bandwidth Mbps<input
+              id="bandwidthMbps"
+              required
+              type="number"
+              min="0"
+          /></label>
+          <label
+            >Status
             <select id="customerStatus">
               <option value="active">Active</option>
               <option value="suspended">Suspended</option>
@@ -87,7 +164,13 @@
         </div>
 
         <div class="dialog-actions">
-          <button type="button" class="button secondary" data-close="customerDialog">Cancel</button>
+          <button
+            type="button"
+            class="button secondary"
+            data-close="customerDialog"
+          >
+            Cancel
+          </button>
           <button type="submit" class="button primary">Save customer</button>
         </div>
       </form>
@@ -100,7 +183,9 @@
             <p class="eyebrow">Billing records</p>
             <h2 id="billsDialogTitle">Customer bills</h2>
           </div>
-          <button class="icon-button" type="button" data-close="billsDialog">×</button>
+          <button class="icon-button" type="button" data-close="billsDialog">
+            ×
+          </button>
         </div>
 
         <div id="billList" class="bill-list"></div>
@@ -109,13 +194,35 @@
           <h3>Create test bill</h3>
           <div class="form-grid">
             <label>Bill number<input id="billNumber" required /></label>
-            <label>Period<input id="billPeriod" required placeholder="2026-08" /></label>
-            <label class="wide">Description<input id="billDescription" required /></label>
-            <label>Amount<input id="billAmount" required type="number" min="0.01" step="0.01" /></label>
-            <label>Currency<input id="billCurrency" value="AFN" maxlength="3" required /></label>
-            <label>Issued at<input id="billIssuedAt" type="date" required /></label>
-            <label>Due date<input id="billDueDate" type="date" required /></label>
-            <label>Status
+            <label
+              >Period<input id="billPeriod" required placeholder="2026-08"
+            /></label>
+            <label class="wide"
+              >Description<input id="billDescription" required
+            /></label>
+            <label
+              >Amount<input
+                id="billAmount"
+                required
+                type="number"
+                min="0.01"
+                step="0.01"
+            /></label>
+            <label
+              >Currency<input
+                id="billCurrency"
+                value="AFN"
+                maxlength="3"
+                required
+            /></label>
+            <label
+              >Issued at<input id="billIssuedAt" type="date" required
+            /></label>
+            <label
+              >Due date<input id="billDueDate" type="date" required
+            /></label>
+            <label
+              >Status
               <select id="billStatus">
                 <option value="unpaid">Unpaid</option>
                 <option value="overdue">Overdue</option>

@@ -4,12 +4,15 @@ import {
   IspPaymentStatus,
   PrismaClient,
 } from "@prisma/client";
+import { createHash } from "crypto";
 
 const prisma = new PrismaClient();
 
 function monthDate(monthOffset: number, day: number): Date {
   const now = new Date();
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + monthOffset, day));
+  return new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + monthOffset, day),
+  );
 }
 
 function periodFor(date: Date): string {
@@ -77,7 +80,34 @@ async function upsertBill(input: {
   });
 }
 
+function hashApiKey(value: string): string {
+  return createHash("sha256").update(value, "utf8").digest("hex");
+}
+
 async function seed() {
+  const providerApiKey =
+    process.env.PROVIDER_API_KEY?.trim() || "western-isp-secret-123";
+
+  const providerApiKeyHeader =
+    process.env.PROVIDER_API_KEY_HEADER?.trim() || "X-API-Key";
+
+  await prisma.providerApiKeySetting.upsert({
+    where: {
+      id: "default",
+    },
+    create: {
+      id: "default",
+      headerName: providerApiKeyHeader,
+      apiKeyHash: hashApiKey(providerApiKey),
+      apiKeyLast4: providerApiKey.slice(-4),
+    },
+    update: {
+      headerName: providerApiKeyHeader,
+      apiKeyHash: hashApiKey(providerApiKey),
+      apiKeyLast4: providerApiKey.slice(-4),
+    },
+  });
+
   const currentMonth = monthDate(0, 1);
   const previousMonth = monthDate(-1, 1);
 

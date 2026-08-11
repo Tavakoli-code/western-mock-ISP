@@ -1,8 +1,4 @@
-import {
-  IspBillStatus,
-  IspCustomerStatus,
-  Prisma,
-} from "@prisma/client";
+import { IspBillStatus, IspCustomerStatus, Prisma } from "@prisma/client";
 import { Router } from "express";
 
 import { asyncHandler } from "../lib/async-handler";
@@ -17,8 +13,70 @@ import {
   requiredString,
   toRecord,
 } from "../lib/values";
+import { createHash } from "node:crypto";
 
 export const adminRouter = Router();
+
+const FORBIDDEN_API_KEY_HEADERS = new Set([
+  "authorization",
+  "host",
+  "content-length",
+  "connection",
+  "transfer-encoding",
+  "proxy-authorization",
+  "proxy-authenticate",
+  "upgrade",
+]);
+
+function hashApiKey(value: string): string {
+  return createHash("sha256").update(value, "utf8").digest("hex");
+}
+
+function validateApiKeyHeaderName(value: string): string {
+  const headerName = value.trim();
+
+  if (!headerName) {
+    throw new HttpError(
+      400,
+      "VALIDATION_ERROR",
+      "API key header name is required",
+      {
+        field: "headerName",
+      },
+    );
+  }
+
+  /*
+   * RFC-style HTTP token validation.
+   *
+   * Examples allowed:
+   * X-API-Key
+   * X-Western-API-Key
+   */
+  if (!/^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/.test(headerName)) {
+    throw new HttpError(
+      400,
+      "VALIDATION_ERROR",
+      "API key header name is invalid",
+      {
+        field: "headerName",
+      },
+    );
+  }
+
+  if (FORBIDDEN_API_KEY_HEADERS.has(headerName.toLowerCase())) {
+    throw new HttpError(
+      400,
+      "API_KEY_HEADER_NOT_ALLOWED",
+      "This header cannot be used for API key authentication",
+      {
+        field: "headerName",
+      },
+    );
+  }
+
+  return headerName;
+}
 
 function serializeBill(bill: {
   id: string;
@@ -79,22 +137,29 @@ function serializeCustomer(customer: {
   };
 }
 
-function parseCustomerBody(body: unknown, existing?: {
-  customerNumber: string;
-  fullName: string;
-  phone: string;
-  email: string | null;
-  address: string | null;
-  packageName: string;
-  bandwidthMbps: number;
-  status: IspCustomerStatus;
-}) {
+function parseCustomerBody(
+  body: unknown,
+  existing?: {
+    customerNumber: string;
+    fullName: string;
+    phone: string;
+    email: string | null;
+    address: string | null;
+    packageName: string;
+    bandwidthMbps: number;
+    status: IspCustomerStatus;
+  },
+) {
   const input = toRecord(body);
   const bandwidth = optionalInteger(input.bandwidthMbps, "bandwidthMbps");
-  const status = (optionalString(input.status) ?? existing?.status ?? IspCustomerStatus.active) as IspCustomerStatus;
+  const status = (optionalString(input.status) ??
+    existing?.status ??
+    IspCustomerStatus.active) as IspCustomerStatus;
 
   if (!Object.values(IspCustomerStatus).includes(status)) {
-    throw new HttpError(400, "VALIDATION_ERROR", "status is invalid", { field: "status" });
+    throw new HttpError(400, "VALIDATION_ERROR", "status is invalid", {
+      field: "status",
+    });
   }
 
   return {
@@ -105,14 +170,123 @@ function parseCustomerBody(body: unknown, existing?: {
     fullName: requiredString(input.fullName ?? existing?.fullName, "fullName"),
     phone: requiredString(input.phone ?? existing?.phone, "phone"),
     email:
-      input.email === undefined ? existing?.email ?? null : optionalString(input.email),
+      input.email === undefined
+        ? (existing?.email ?? null)
+        : optionalString(input.email),
     address:
-      input.address === undefined ? existing?.address ?? null : optionalString(input.address),
-    packageName: requiredString(input.packageName ?? existing?.packageName, "packageName"),
+      input.address === undefined
+        ? (existing?.address ?? null)
+        : optionalString(input.address),
+    packageName: requiredString(
+      input.packageName ?? existing?.packageName,
+      "packageName",
+    ),
     bandwidthMbps: bandwidth ?? existing?.bandwidthMbps ?? 0,
     status,
   };
 }
+
+adminRouter.get(
+  "/provider-api-key",
+  asyncHandler(async (_req, res) => {
+    const setting = await prisma.providerApiKeySetting.findUnique({
+      where: {
+        id: "default",
+      },
+    });
+
+    if (!setting) {
+      throw new HttpError(
+        404,
+        "PROVIDER_API_KEY_NOT_CONFIGURED",
+        "Provider API key authentication is not configured",
+      );
+    }
+
+    return res.json({
+      success: true,
+      data: {
+        headerName: setting.headerName,
+        apiKeyConfigured: Boolean(setting.apiKeyHash),
+        apiKeyLast4: setting.apiKeyLast4,
+        updatedAt: setting.updatedAt.toISOString(),
+      },
+    });
+  }),
+);
+
+adminRouter.put(
+  "/provider-api-key",
+  asyncHandler(async (req, res) => {
+    const body = toRecord(req.body);
+
+    const existing = await prisma.providerApiKeySetting.findUnique({
+      where: {
+        id: "default",
+      },
+    });
+
+    if (!existing) {
+      throw new HttpError(
+        404,
+        "PROVIDER_API_KEY_NOT_CONFIGURED",
+        "Provider API key authentication is not configured",
+      );
+    }
+
+    const rawHeaderName = optionalString(body.headerName);
+    const rawApiKey = optionalString(body.apiKey);
+
+    if (!rawHeaderName && !rawApiKey) {
+      throw new HttpError(
+        400,
+        "VALIDATION_ERROR",
+        "Provide headerName or apiKey",
+      );
+    }
+
+    const headerName = rawHeaderName
+      ? validateApiKeyHeaderName(rawHeaderName)
+      : existing.headerName;
+
+    if (rawApiKey && rawApiKey.length < 12) {
+      throw new HttpError(
+        400,
+        "VALIDATION_ERROR",
+        "API key must contain at least 12 characters",
+        {
+          field: "apiKey",
+        },
+      );
+    }
+
+    const setting = await prisma.providerApiKeySetting.update({
+      where: {
+        id: "default",
+      },
+      data: {
+        headerName,
+
+        ...(rawApiKey
+          ? {
+              apiKeyHash: hashApiKey(rawApiKey),
+              apiKeyLast4: rawApiKey.slice(-4),
+            }
+          : {}),
+      },
+    });
+
+    return res.json({
+      success: true,
+      data: {
+        headerName: setting.headerName,
+        apiKeyConfigured: Boolean(setting.apiKeyHash),
+        apiKeyLast4: setting.apiKeyLast4,
+        updatedAt: setting.updatedAt.toISOString(),
+      },
+    });
+  }),
+);
 
 adminRouter.get(
   "/customers",
@@ -193,10 +367,19 @@ adminRouter.post(
 
     try {
       const customer = await prisma.ispCustomer.create({ data });
-      return res.status(201).json({ success: true, data: serializeCustomer(customer) });
+      return res
+        .status(201)
+        .json({ success: true, data: serializeCustomer(customer) });
     } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-        throw new HttpError(409, "CUSTOMER_NUMBER_EXISTS", "Customer number already exists");
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2002"
+      ) {
+        throw new HttpError(
+          409,
+          "CUSTOMER_NUMBER_EXISTS",
+          "Customer number already exists",
+        );
       }
       throw error;
     }
@@ -224,8 +407,15 @@ adminRouter.put(
       });
       return res.json({ success: true, data: serializeCustomer(customer) });
     } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-        throw new HttpError(409, "CUSTOMER_NUMBER_EXISTS", "Customer number already exists");
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2002"
+      ) {
+        throw new HttpError(
+          409,
+          "CUSTOMER_NUMBER_EXISTS",
+          "Customer number already exists",
+        );
       }
       throw error;
     }
@@ -269,10 +459,13 @@ adminRouter.post(
     }
 
     const input = toRecord(req.body);
-    const status = (optionalString(input.status) ?? IspBillStatus.unpaid) as IspBillStatus;
+    const status = (optionalString(input.status) ??
+      IspBillStatus.unpaid) as IspBillStatus;
 
     if (!Object.values(IspBillStatus).includes(status)) {
-      throw new HttpError(400, "VALIDATION_ERROR", "status is invalid", { field: "status" });
+      throw new HttpError(400, "VALIDATION_ERROR", "status is invalid", {
+        field: "status",
+      });
     }
 
     const data = {
@@ -286,15 +479,24 @@ adminRouter.post(
       issuedAt: requiredDate(input.issuedAt, "issuedAt"),
       dueDate: requiredDate(input.dueDate, "dueDate"),
       paidAt:
-        status === IspBillStatus.paid ? optionalDate(input.paidAt) ?? new Date() : null,
+        status === IspBillStatus.paid
+          ? (optionalDate(input.paidAt) ?? new Date())
+          : null,
     };
 
     try {
       const bill = await prisma.ispBill.create({ data });
       return res.status(201).json({ success: true, data: serializeBill(bill) });
     } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-        throw new HttpError(409, "BILL_NUMBER_EXISTS", "Bill number already exists");
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2002"
+      ) {
+        throw new HttpError(
+          409,
+          "BILL_NUMBER_EXISTS",
+          "Bill number already exists",
+        );
       }
       throw error;
     }
@@ -312,10 +514,13 @@ adminRouter.put(
     }
 
     const input = toRecord(req.body);
-    const status = (optionalString(input.status) ?? existing.status) as IspBillStatus;
+    const status = (optionalString(input.status) ??
+      existing.status) as IspBillStatus;
 
     if (!Object.values(IspBillStatus).includes(status)) {
-      throw new HttpError(400, "VALIDATION_ERROR", "status is invalid", { field: "status" });
+      throw new HttpError(400, "VALIDATION_ERROR", "status is invalid", {
+        field: "status",
+      });
     }
 
     const bill = await prisma.ispBill.update({
@@ -328,13 +533,21 @@ adminRouter.put(
           input.amount === undefined
             ? existing.amount
             : requiredPositiveAmount(input.amount, "amount"),
-        currency: (optionalString(input.currency) ?? existing.currency).toUpperCase(),
+        currency: (
+          optionalString(input.currency) ?? existing.currency
+        ).toUpperCase(),
         status,
-        issuedAt: input.issuedAt === undefined ? existing.issuedAt : requiredDate(input.issuedAt, "issuedAt"),
-        dueDate: input.dueDate === undefined ? existing.dueDate : requiredDate(input.dueDate, "dueDate"),
+        issuedAt:
+          input.issuedAt === undefined
+            ? existing.issuedAt
+            : requiredDate(input.issuedAt, "issuedAt"),
+        dueDate:
+          input.dueDate === undefined
+            ? existing.dueDate
+            : requiredDate(input.dueDate, "dueDate"),
         paidAt:
           status === IspBillStatus.paid
-            ? optionalDate(input.paidAt) ?? existing.paidAt ?? new Date()
+            ? (optionalDate(input.paidAt) ?? existing.paidAt ?? new Date())
             : null,
       },
     });
