@@ -20,9 +20,16 @@ services:
     environment:
       PORT: 3000
       DATABASE_URL: postgresql://western_isp:western_isp@db:5432/western_isp?schema=public
-      ADMIN_USERNAME: admin
-      ADMIN_PASSWORD: change-me-now
-      PROVIDER_API_KEY: ""
+      DIRECT_URL: postgresql://western_isp:western_isp@db:5432/western_isp?schema=public
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-change-me-now}
+      PROVIDER_API_KEY: ${PROVIDER_API_KEY:-}
+      CUSTOMER_DEMO_PASSWORD: ${CUSTOMER_DEMO_PASSWORD:-}
+      HPP_APP_URL: ${HPP_APP_URL:-http://localhost:3000}
+      SHAFAFHUB_HPP_API_BASE_URL: ${SHAFAFHUB_HPP_API_BASE_URL:-}
+      SHAFAFHUB_HPP_WEB_URL: ${SHAFAFHUB_HPP_WEB_URL:-}
+      SHAFAFHUB_SECRET_KEY: ${SHAFAFHUB_SECRET_KEY:-}
+      SHAFAFHUB_WEBHOOK_SECRET: ${SHAFAFHUB_WEBHOOK_SECRET:-}
     ports:
       - "3000:3000"
     depends_on:

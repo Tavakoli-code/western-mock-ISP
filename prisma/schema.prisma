@@ -63,6 +63,7 @@ model IspBill {
   paidAt      DateTime?     @map("paid_at") @db.Timestamptz(6)
 
   customer IspCustomer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  hppCheckout IspHppCheckout?
   payments IspPayment[]
 
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -116,4 +117,18 @@ model ProviderApiKeySetting {
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@map("provider_api_key_settings")
+}
+
+model IspHppCheckout {
+  id          String   @id @default(uuid()) @db.Uuid
+  billId      String   @unique @map("bill_id") @db.Uuid
+  paymentId   String?  @unique @map("payment_id")
+  redirectUrl String?  @map("redirect_url")
+  amount      Decimal  @db.Decimal(18, 2)
+  currency    String   @db.Char(3)
+  status      String   @default("pending")
+
+  bill IspBill @relation(fields: [billId], references: [id], onDelete: Restrict)
+
+  @@map("isp_hpp_checkouts")
 }

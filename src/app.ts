@@ -9,18 +9,23 @@ import { adminRouter } from "./routes/admin.routes";
 import { healthRouter } from "./routes/health.routes";
 import { providerRouter } from "./routes/provider.routes";
 
+import { customerRouter } from "./routes/customer.routes";
+import { hppWebhookRouter } from "./routes/hpp-webhook.routes";
+
 export const app = express();
 
 app.disable("x-powered-by");
 app.use(cors());
+app.use("/api/hpp/webhook", hppWebhookRouter);
 app.use(express.json({ limit: "1mb" }));
 
 app.use((req, _res, next) => {
-  console.log(`[WESTERN_ISP] ${req.method} ${req.originalUrl}`);
+  console.log(`[WESTERN_ISP] ${req.method} ${req.path}`);
   next();
 });
 
 app.use(healthRouter);
+app.use("/customer", customerRouter);
 app.use("/api/v1", requireProviderApiKey, providerRouter);
 app.use("/api/admin", requireAdminAuth, adminRouter);
 

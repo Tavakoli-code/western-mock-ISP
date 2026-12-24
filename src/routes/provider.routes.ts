@@ -273,10 +273,6 @@ providerRouter.post(
       );
     }
 
-    if (bill.status === IspBillStatus.paid) {
-      throw new HttpError(409, "BILL_ALREADY_PAID", "Bill is already paid");
-    }
-
     const receivedAmount = new Prisma.Decimal(amount);
 
     if (!bill.amount.equals(receivedAmount)) {
@@ -311,7 +307,15 @@ providerRouter.post(
 
     try {
       const payment = await prisma.$transaction(async (tx) => {
-        const created = await tx.ispPayment.create({
+        const updated = await tx.ispBill.updateMany({
+          where: { id: bill.id, status: { not: IspBillStatus.paid } },
+          data: { status: IspBillStatus.paid, paidAt },
+        });
+        if (!updated.count) {
+          throw new HttpError(409, "BILL_ALREADY_PAID", "Bill is already paid");
+        }
+
+        return tx.ispPayment.create({
           data: {
             customerId: customer.id,
             billId: bill.id,
@@ -327,16 +331,6 @@ providerRouter.post(
             requestPayload: body as Prisma.InputJsonObject,
           },
         });
-
-        await tx.ispBill.update({
-          where: { id: bill.id },
-          data: {
-            status: IspBillStatus.paid,
-            paidAt,
-          },
-        });
-
-        return created;
       });
 
       return res.status(200).json({
@@ -345,10 +339,9 @@ providerRouter.post(
         data: serializePayment(payment),
       });
     } catch (error) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === "P2002"
-      ) {
+      const duplicateReference =
+        error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
+      if (duplicateReference || (error instanceof HttpError && error.code === "BILL_ALREADY_PAID")) {
         const duplicate = await prisma.ispPayment.findUnique({
           where: { paymentIntentId },
         });
@@ -361,11 +354,13 @@ providerRouter.post(
           });
         }
 
-        throw new HttpError(
-          409,
-          "PAYMENT_REFERENCE_EXISTS",
-          "A provider payment already uses one of these references",
-        );
+        if (duplicateReference) {
+          throw new HttpError(
+            409,
+            "PAYMENT_REFERENCE_EXISTS",
+            "A provider payment already uses one of these references",
+          );
+        }
       }
 
       throw error;
