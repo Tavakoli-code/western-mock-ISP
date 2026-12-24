@@ -50,7 +50,8 @@ function paymentMessage(status: string) {
 }
 
 customerRouter.use((_req, res, next) => {
-  res.set({ "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
+  // Preserve Origin on same-origin form posts while withholding the referrer from HPP.
+  res.set({ "Cache-Control": "no-store", "Referrer-Policy": "same-origin" });
   next();
 }, basicAuth("Western ISP Customer", credentials));
 

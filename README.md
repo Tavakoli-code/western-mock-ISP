@@ -14,7 +14,7 @@ It simulates an ISP billing system with persistent customers, bills, and provide
 - Bill creation and status controls in the UI
 - Seed scenarios for unpaid, overdue, paid, suspended, and no-bill customers
 - Docker and Docker Compose support
-- Railway-compatible Docker deployment
+- Render deployment with Neon PostgreSQL
 - Provider API key authentication
 - Demo customer portal with ShafafHub hosted checkout
 - HTTP Basic authentication for the admin UI
@@ -213,31 +213,23 @@ x-api-key: YOUR_KEY
 
 Keep this variable empty while the ShafafPay integration uses `authType: none` and does not attach provider credentials to outbound requests.
 
-## Railway deployment
+## Existing Render deployment with Neon
 
-1. Create a new GitLab repository and push this project.
-2. Create a PostgreSQL database service.
-3. Create an application service from the repository. The included `Dockerfile` is used automatically by Docker-based deployments.
-4. Set:
+In your existing Render web service, open **Environment** and use these values. [Render environment variables](https://render.com/docs/configure-environment-variables)
 
-```env
-DATABASE_URL=<PostgreSQL connection URL>
-ADMIN_USERNAME=<admin username>
-ADMIN_PASSWORD=<strong password>
-PROVIDER_API_KEY=
-```
+| Variable | Value |
+| --- | --- |
+| `DATABASE_URL` | Pooled Neon PostgreSQL connection string with TLS |
+| `DIRECT_URL` | Direct Neon connection string with TLS for Prisma migrations. Use the same Neon branch, database, and schema as `DATABASE_URL`. |
+| `HPP_APP_URL` | Your Render service's public HTTPS origin or HTTPS custom domain, without a path |
+| `SHAFAFHUB_HPP_API_BASE_URL` | ShafafHub API URL ending in `/hpp/api/v1`, from the same environment as your credential |
+| `SHAFAFHUB_HPP_WEB_URL` | ShafafHub hosted checkout origin for that environment |
+| `SHAFAFHUB_SECRET_KEY` | Server-side HPP credential for that environment |
+| `SHAFAFHUB_WEBHOOK_SECRET` | Optional shared callback secret. The callback URL is `<HPP_APP_URL>/api/hpp/webhook`. |
+| `CUSTOMER_DEMO_PASSWORD` | A unique password for the demo account on this public service |
 
-5. Generate a public domain and configure `/health` as the service health endpoint.
-6. Run the seed once from a service shell or one-off command:
+Copy the connection strings from **Connect** in Neon and keep the TLS parameters Neon provides. [Neon and Prisma](https://neon.com/docs/guides/prisma)
 
-```bash
-npm run prisma:seed
-```
+Deploy the commit that includes the HPP migration. For a Docker service, the included Dockerfile runs `prisma migrate deploy` at startup. For a native Node service, use Node 22, build with `npm ci && npm run build`, and start with `npm run start:prod` to apply pending migrations before the app starts. Use `/health` as the health check path.
 
-The Docker start command automatically runs `prisma migrate deploy` before starting the API.
-
-## Suggested first commit
-
-```text
-feat(mock-provider): add Western ISP provider service [#91]
-```
+If `WISP-10001` is already active and has an outstanding bill, open `<HPP_APP_URL>/customer` and sign in with that username and the password set in Render. On an empty Neon test database, run `npm run prisma:seed` once in the deployed environment. The seed upserts existing fixtures and resets the fixture bills and provider API key setting, so use the admin UI to create an unpaid test bill for an existing demo customer.
